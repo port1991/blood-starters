@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        blood: ["0.0.25", "0.0.26"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood ${{ matrix.blood }} from the official release
+        run: |
+          set -euo pipefail
+          ver="${{ matrix.blood }}"
+          base="https://github.com/anomalyco/blood/releases/download/v$ver"
+          archive="blood-$ver-linux-x86_64.tar.gz"
+          mkdir -p "$HOME/.blood-ci"
+          curl -fsSL "$base/$archive" -o "$HOME/.blood-ci/$archive"
+          curl -fsSL "$base/SHA256SUMS.txt" -o "$HOME/.blood-ci/SHA256SUMS.txt"
+          (cd "$HOME/.blood-ci" && grep "  $archive\$" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "$HOME/.blood-ci/$archive" -C "$HOME/.blood-ci"
+          echo "$HOME/.blood-ci" >> "$GITHUB_PATH"
+          blood --version
+
+      - name: cli-app
+        working-directory: cli-app
+        run: |
+          set -euo pipefail
+          blood check
+          blood test
+          blood lint
+          blood build cli_app.main -o wc-lite
+          ./wc-lite main.blood
+          printf 'a b\nc\n' | blood run | grep -q "^2 3 6"
+          blood run -- --help | grep -q "usage: wc-lite"
+
+      - name: library
+        working-directory: library
+        run: |
+          blood check
+          blood test
+          blood lint
+
+      - name: wasm-game
+        working-directory: wasm-game
+        run: |
+          blood check
+          blood test
+          blood lint
+          ./build.sh
+          node sim.mjs
+
+      - name: http-api
+        working-directory: http-api
+        run: |
+          set -euo pipefail
+          blood pkg lock
+          blood check
+          blood test
+          blood lint
+          blood build http_api.main -o server
+          ./server > server.log 2>&1 &
+          for i in $(seq 1 50); do curl -fsS localhost:8080/notes > /dev/null 2>&1 && break; sleep 0.2; done
+          curl -fsS -X POST localhost:8080/notes -H 'content-type: application/json' -d '{"text":"milk"}' | tee post.json
+          grep -q '"text":"milk"' post.json
+          curl -fsS localhost:8080/notes | tee list.json
+          grep -q '"id":1' list.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/notes/99)" = "404"
+          cat server.log
