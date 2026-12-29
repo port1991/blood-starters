@@ -1,0 +1,18 @@
+namespace library
+
+test "mean of a few numbers" {
+    let m = mean([2.0, 4.0, 6.0]) ?? -1.0
+    assert m == 4.0
+}
+
+test "min and max" {
+    assert (min([3.0, -1.0, 2.0]) ?? 0.0) == -1.0
+    assert (max([3.0, -1.0, 2.0]) ?? 0.0) == 3.0
+}
+
+test "empty lists give none" {
+    let empty: [f64; 0] = []
+    assert mean(empty) is .None
+    assert min(empty) is .None
+    assert max(empty) is .None
+}

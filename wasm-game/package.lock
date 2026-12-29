@@ -1,0 +1,12 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "blood_game_kit"
+      url: "https://github.com/port1991/blood-game-kit.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "a17454fb46cfe6daf2f2e5c2f77f640b94833a61"
+      hash: "blake3:bee6c326d0c6ad800d6af7e3c4eea6e3b502738d59095cec8fc0cf0186f8d4e4"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+namespace wasm_game
+
+// Starter browser game built on blood_game_kit.
+// Move the green square with the arrow keys or WASD and collect the yellow dots.
+//
+// The host owns two buffers in wasm memory:
+//   state: u32 slots (little endian)
+//   fb:    160 x 120 RGBA bytes
+
+pub const W: i32 = 160
+pub const H: i32 = 120
+pub const STATE_BYTES: u64 = 128
+pub const PLAYER: i32 = 8
+pub const DOT: i32 = 4
+
+pub const PH_TITLE: u32 = 0
+pub const PH_PLAY: u32 = 1
+
+// State slots
+pub const S_MAGIC: u64 = 0
+pub const S_FRAME: u64 = 1
+pub const S_SCENE: u64 = 2
+pub const S_TIMER: u64 = 3
+pub const S_PX: u64 = 4
+pub const S_PY: u64 = 5
+pub const S_DOT_X: u64 = 6
+pub const S_DOT_Y: u64 = 7
+pub const S_SCORE: u64 = 8
+pub const S_RNG: u64 = 9
+pub const S_EVENTS: u64 = 10
+pub const S_PREV: u64 = 11
+
+// Sound events returned by each tick
+pub const EV_COLLECT: u32 = 1
+pub const EV_START: u32 = 2
+
+pub const MAGIC: u32 = 0x5741534d
+
+fn place_dot(mut s: [u8]) {
+    blood_game_kit.slot_set_i32(mut s, S_DOT_X, blood_game_kit.rng_range(mut s, S_RNG, 4, W - DOT - 4))
+    blood_game_kit.slot_set_i32(mut s, S_DOT_Y, blood_game_kit.rng_range(mut s, S_RNG, 14, H - DOT - 4))
+}
+
+fn init_state(mut s: [u8]) {
+    blood_game_kit.state_clear(mut s)
+    blood_game_kit.slot_set(mut s, S_MAGIC, MAGIC)
+    blood_game_kit.rng_seed(mut s, S_RNG, 42)
+    blood_game_kit.slot_set_i32(mut s, S_PX, (W - PLAYER) / 2)
+    blood_game_kit.slot_set_i32(mut s, S_PY, (H - PLAYER) / 2)
+    place_dot(mut s)
+    blood_game_kit.scene_set(mut s, S_SCENE, S_TIMER, PH_TITLE)
+}
+
+fn tick_state(mut s: [u8], input: u32) -> u32 {
+    if blood_game_kit.slot_get(s, S_MAGIC) != MAGIC { init_state(mut s) }
+    blood_game_kit.event_clear(mut s, S_EVENTS)
+    blood_game_kit.slot_add(mut s, S_FRAME, 1)
+    let prev = blood_game_kit.slot_get(s, S_PREV)
+    blood_game_kit.slot_set(mut s, S_PREV, input)
+
+    if blood_game_kit.scene_is(s, S_SCENE, PH_TITLE) {
+        if blood_game_kit.pressed(input, prev, blood_game_kit.IN_A | blood_game_kit.IN_START) {
+            blood_game_kit.slot_set(mut s, S_SCORE, 0)
+            blood_game_kit.scene_set(mut s, S_SCENE, S_TIMER, PH_PLAY)
+            blood_game_kit.event_add(mut s, S_EVENTS, EV_START)
+        }
+        return blood_game_kit.event_take(s, S_EVENTS)
+    }
+
+    let px = blood_game_kit.slot_get_i32(s, S_PX) + blood_game_kit.axis_x(input) * 2
+    let py = blood_game_kit.slot_get_i32(s, S_PY) + blood_game_kit.axis_y(input) * 2
+    px = blood_game_kit.clamp_i32(px, 0, W - PLAYER)
+    py = blood_game_kit.clamp_i32(py, 10, H - PLAYER)
+    blood_game_kit.slot_set_i32(mut s, S_PX, px)
+    blood_game_kit.slot_set_i32(mut s, S_PY, py)
+
+    let player = blood_game_kit.rect(px, py, PLAYER, PLAYER)
+    let dot = blood_game_kit.rect(blood_game_kit.slot_get_i32(s, S_DOT_X), blood_game_kit.slot_get_i32(s, S_DOT_Y), DOT, DOT)
+    if blood_game_kit.overlaps(player, dot) {
+        blood_game_kit.slot_add(mut s, S_SCORE, 1)
+        place_dot(mut s)
+        blood_game_kit.event_add(mut s, S_EVENTS, EV_COLLECT)
+    }
+    blood_game_kit.event_take(s, S_EVENTS)
+}
+
+fn draw_state(s: [u8], mut fb: [u8]) {
+    blood_game_kit.clear(mut fb, blood_game_kit.rgb(8, 8, 24))
+    blood_game_kit.hline(mut fb, W, H, 0, 9, W, blood_game_kit.rgb(60, 60, 90))
+    blood_game_kit.text(mut fb, W, H, 4, 2, "SCORE", blood_game_kit.WHITE)
+    blood_game_kit.text(mut fb, W, H, 28, 2, blood_game_kit.digits(blood_game_kit.slot_get(s, S_SCORE), 4), blood_game_kit.YELLOW)
+
+    blood_game_kit.fill_rect(mut fb, W, H, blood_game_kit.slot_get_i32(s, S_DOT_X), blood_game_kit.slot_get_i32(s, S_DOT_Y), DOT, DOT, blood_game_kit.YELLOW)
+    blood_game_kit.fill_rect(mut fb, W, H, blood_game_kit.slot_get_i32(s, S_PX), blood_game_kit.slot_get_i32(s, S_PY), PLAYER, PLAYER, blood_game_kit.GREEN)
+
+    if blood_game_kit.scene_is(s, S_SCENE, PH_TITLE) {
+        blood_game_kit.fill_rect(mut fb, W, H, 20, 40, 120, 40, blood_game_kit.BLACK)
+        blood_game_kit.stroke_rect(mut fb, W, H, 20, 40, 120, 40, blood_game_kit.GREEN)
+        blood_game_kit.text_centered(mut fb, W, H, 48, "DOT COLLECTOR", blood_game_kit.GREEN)
+        if (blood_game_kit.slot_get(s, S_FRAME) / 30) % 2 == 0 {
+            blood_game_kit.text_centered(mut fb, W, H, 64, "PRESS SPACE", blood_game_kit.WHITE)
+        }
+    }
+}
+
+@export("game_state_bytes")
+pub fn state_bytes() -> u32 { STATE_BYTES.to_u32() }
+
+@export("game_fb_bytes")
+pub fn fb_bytes() -> u32 { blood_game_kit.fb_bytes(W, H) }
+
+@export("game_width")
+pub fn width() -> u32 { W.to_u32() }
+
+@export("game_height")
+pub fn height() -> u32 { H.to_u32() }
+
+@export("game_init")
+pub fn init(mut s: [u8]) -> u32 {
+    init_state(mut s)
+    1
+}
+
+@export("game_tick")
+pub fn tick(mut s: [u8], input: u32) -> u32 { tick_state(mut s, input) }
+
+@export("game_draw")
+pub fn draw(s: [u8], mut fb: [u8]) -> u32 {
+    draw_state(s, mut fb)
+    blood_game_kit.scene_get(s, S_SCENE)
+}
+
+@export("game_get")
+pub fn get_slot(s: [u8], slot: u32) -> u32 { blood_game_kit.slot_get(s, slot.to_u64()) }
+
+@export("wasm_game_root")
+pub fn root(flag: u32) -> u32 { STATE_BYTES.to_u32() + flag }
+
+test "player starts inside the screen" {
+    assert (W - PLAYER) / 2 > 0
+}

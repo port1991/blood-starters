@@ -1,0 +1,15 @@
+.blood/
+*.wasm
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+cli-app/cli_app
+cli-app/wc-lite
+http-api/server
+http-api/http_api
+http-api/package.lock
+*.wasm

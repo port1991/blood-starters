@@ -1,0 +1,30 @@
+/// Small statistics helpers. Replace these with your own library code.
+namespace library
+
+/// Arithmetic mean. Returns `.None` for an empty list.
+pub fn mean(xs: [f64]) -> Option<f64> {
+    if xs.len == 0 { return .None }
+    let sum = 0.0
+    for i in 0..xs.len { sum += xs[i] }
+    .Some(sum / xs.len.to_f64())
+}
+
+/// Smallest value. Returns `.None` for an empty list.
+pub fn min(xs: [f64]) -> Option<f64> {
+    if xs.len == 0 { return .None }
+    let best = xs[0]
+    for i in 1..xs.len {
+        if xs[i] < best { best = xs[i] }
+    }
+    .Some(best)
+}
+
+/// Largest value. Returns `.None` for an empty list.
+pub fn max(xs: [f64]) -> Option<f64> {
+    if xs.len == 0 { return .None }
+    let best = xs[0]
+    for i in 1..xs.len {
+        if xs[i] > best { best = xs[i] }
+    }
+    .Some(best)
+}

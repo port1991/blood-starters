@@ -1,0 +1,9 @@
+/// Browser game starter built on blood_game_kit. Freestanding wasm32 cdylib.
+Package {
+    name: "wasm_game"
+    version: "0.1.0"
+    entry: "wasm_game.root"
+    caps: []
+    ffi: Ffi { symbols: ["game_*", "wasm_game_*"] }
+    deps: [Dep { name: "blood_game_kit", source: .Git { url: "https://github.com/port1991/blood-game-kit.git", tag: "v0.1.0" } }]
+}

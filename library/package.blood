@@ -1,0 +1,6 @@
+/// A library template for Blood. Publish it by pushing to Git and tagging a release.
+Package {
+    name: "library"
+    version: "0.1.0"
+    caps: []
+}
