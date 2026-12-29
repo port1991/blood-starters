@@ -52,6 +52,8 @@ jobs:
       - name: wasm-game
         working-directory: wasm-game
         run: |
+          set -euo pipefail
+          blood pkg fetch
           blood check
           blood test
           blood lint
