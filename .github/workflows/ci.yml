@@ -28,7 +28,7 @@ jobs:
           (cd "$HOME/.blood-ci" && grep "  $archive\$" SHA256SUMS.txt | sha256sum -c -)
           tar -xzf "$HOME/.blood-ci/$archive" -C "$HOME/.blood-ci"
           echo "$HOME/.blood-ci" >> "$GITHUB_PATH"
-          blood --version
+          "$HOME/.blood-ci/blood" --version
 
       - name: cli-app
         working-directory: cli-app
